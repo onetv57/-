@@ -1,0 +1,198 @@
+{
+  "entities": {
+    "PublicProfile": {
+      "title": "PublicProfile",
+      "description": "Public broadcaster account profile displayed on channels and live directory without PII.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "studioName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "bio": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "photoUrl": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "displayName", "studioName", "createdAt", "updatedAt"]
+    },
+    "PrivateUserInfo": {
+      "title": "PrivateUserInfo",
+      "description": "Isolated private account PII accessible strictly by the account owner.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 160
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "createdAt", "updatedAt"]
+    },
+    "BroadcastChannelRecord": {
+      "title": "BroadcastChannelRecord",
+      "description": "Published digital TV or FM radio broadcast channel created by a registered broadcaster account.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "kind": {
+          "type": "string",
+          "enum": ["digital-tv", "radio"]
+        },
+        "frequencyOrHandle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "category": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "accentColor": {
+          "type": "string",
+          "pattern": "^#[0-9a-fA-F]{6}$"
+        },
+        "isPublished": {
+          "type": "boolean"
+        },
+        "isPlaying": {
+          "type": "boolean"
+        },
+        "viewerCount": {
+          "type": "integer"
+        },
+        "currentProgramTitle": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "streamSourceType": {
+          "type": "string",
+          "enum": ["studio-feed", "external-url", "hls-m3u8", "youtube-live"]
+        },
+        "streamUrl": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "thumbnailUrl": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "logoUrl": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "breakingTickerText": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "newsTickerText": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "radioGrayBackground": {
+          "type": "boolean"
+        },
+        "radioCenterLogo": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "ownerName",
+        "name",
+        "kind",
+        "frequencyOrHandle",
+        "category",
+        "accentColor",
+        "isPublished",
+        "isPlaying",
+        "viewerCount",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/public/{profileDocId}": {
+      "schema": { "$ref": "#/entities/PublicProfile" },
+      "description": "Public broadcaster profile document (profileDocId='profile') without PII."
+    },
+    "/users/{userId}/private/{privateDocId}": {
+      "schema": { "$ref": "#/entities/PrivateUserInfo" },
+      "description": "Private PII document (privateDocId='info') readable and writable only by the owner."
+    },
+    "/channels/{channelId}": {
+      "schema": { "$ref": "#/entities/BroadcastChannelRecord" },
+      "description": "Digital TV and FM radio broadcast channels published for the live directory and managed by their owners."
+    }
+  }
+}

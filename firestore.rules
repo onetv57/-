@@ -1,0 +1,248 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net: Default Deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidPublicProfile(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'studioName', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'displayName', 'studioName', 'bio', 'photoUrl', 'createdAt', 'updatedAt']) &&
+        data.uid is string &&
+        data.uid == request.auth.uid &&
+        isValidId(data.uid) &&
+        data.displayName is string &&
+        data.displayName.size() >= 2 &&
+        data.displayName.size() <= 80 &&
+        data.studioName is string &&
+        data.studioName.size() >= 2 &&
+        data.studioName.size() <= 100 &&
+        (!('bio' in data) || (data.bio is string && data.bio.size() <= 240)) &&
+        (!('photoUrl' in data) || (data.photoUrl is string && data.photoUrl.size() <= 500)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidPrivateUserInfo(data) {
+      return data.keys().hasAll(['uid', 'email', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'email', 'createdAt', 'updatedAt']) &&
+        data.uid is string &&
+        data.uid == request.auth.uid &&
+        isValidId(data.uid) &&
+        data.email is string &&
+        data.email.size() >= 3 &&
+        data.email.size() <= 160 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidChannel(data) {
+      return data.keys().hasAll([
+          'id',
+          'ownerId',
+          'ownerName',
+          'name',
+          'kind',
+          'frequencyOrHandle',
+          'category',
+          'accentColor',
+          'isPublished',
+          'isPlaying',
+          'viewerCount',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id',
+          'ownerId',
+          'ownerName',
+          'name',
+          'kind',
+          'frequencyOrHandle',
+          'category',
+          'accentColor',
+          'isPublished',
+          'isPlaying',
+          'viewerCount',
+          'currentProgramTitle',
+          'streamSourceType',
+          'streamUrl',
+          'thumbnailUrl',
+          'logoUrl',
+          'breakingTickerText',
+          'newsTickerText',
+          'radioGrayBackground',
+          'radioCenterLogo',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        data.ownerId is string &&
+        data.ownerId == request.auth.uid &&
+        isValidId(data.ownerId) &&
+        data.ownerName is string &&
+        data.ownerName.size() >= 1 &&
+        data.ownerName.size() <= 80 &&
+        data.name is string &&
+        data.name.size() >= 1 &&
+        data.name.size() <= 100 &&
+        data.kind in ['digital-tv', 'radio'] &&
+        data.frequencyOrHandle is string &&
+        data.frequencyOrHandle.size() >= 1 &&
+        data.frequencyOrHandle.size() <= 60 &&
+        data.category is string &&
+        data.category.size() >= 1 &&
+        data.category.size() <= 80 &&
+        data.accentColor is string &&
+        data.accentColor.matches('^#[0-9a-fA-F]{6}$') &&
+        data.isPublished is bool &&
+        data.isPlaying is bool &&
+        data.viewerCount is int &&
+        data.viewerCount >= 0 &&
+        data.viewerCount <= 10000000 &&
+        (!('currentProgramTitle' in data) || (data.currentProgramTitle is string && data.currentProgramTitle.size() <= 160)) &&
+        (!('streamSourceType' in data) || (data.streamSourceType in ['studio-feed', 'external-url', 'hls-m3u8', 'youtube-live'])) &&
+        (!('streamUrl' in data) || (data.streamUrl is string && data.streamUrl.size() <= 1000)) &&
+        (!('thumbnailUrl' in data) || (data.thumbnailUrl is string && data.thumbnailUrl.size() <= 1000)) &&
+        (!('logoUrl' in data) || (data.logoUrl is string && data.logoUrl.size() <= 1000)) &&
+        (!('breakingTickerText' in data) || (data.breakingTickerText is string && data.breakingTickerText.size() <= 240)) &&
+        (!('newsTickerText' in data) || (data.newsTickerText is string && data.newsTickerText.size() <= 240)) &&
+        (!('radioGrayBackground' in data) || (data.radioGrayBackground is bool)) &&
+        (!('radioCenterLogo' in data) || (data.radioCenterLogo is bool)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    match /users/{userId}/public/{profileDocId} {
+      allow get: if isValidId(userId) && isValidId(profileDocId) && profileDocId == 'profile';
+      allow list: if false;
+      allow create: if isVerifiedUser() &&
+        isOwner(userId) &&
+        isValidId(userId) &&
+        isValidId(profileDocId) &&
+        profileDocId == 'profile' &&
+        isValidPublicProfile(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser() &&
+        isOwner(userId) &&
+        isValidId(userId) &&
+        isValidId(profileDocId) &&
+        profileDocId == 'profile' &&
+        isValidPublicProfile(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName',
+          'studioName',
+          'bio',
+          'photoUrl',
+          'updatedAt'
+        ]);
+      allow delete: if false;
+    }
+
+    match /users/{userId}/private/{privateDocId} {
+      allow get: if isOwner(userId) && isValidId(userId) && isValidId(privateDocId) && privateDocId == 'info';
+      allow list: if false;
+      allow create: if isVerifiedUser() &&
+        isOwner(userId) &&
+        isValidId(userId) &&
+        isValidId(privateDocId) &&
+        privateDocId == 'info' &&
+        isValidPrivateUserInfo(incoming()) &&
+        incoming().email == request.auth.token.email &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser() &&
+        isOwner(userId) &&
+        isValidId(userId) &&
+        isValidId(privateDocId) &&
+        privateDocId == 'info' &&
+        isValidPrivateUserInfo(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().email == request.auth.token.email &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['email', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    match /channels/{channelId} {
+      allow get: if isValidId(channelId) &&
+        (existing().isPublished == true || (isSignedIn() && existing().ownerId == request.auth.uid));
+      allow list: if resource.data.isPublished == true ||
+        (isSignedIn() && resource.data.ownerId == request.auth.uid);
+      allow create: if isVerifiedUser() &&
+        isValidId(channelId) &&
+        isValidChannel(incoming()) &&
+        incoming().id == channelId &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        exists(/databases/$(database)/documents/users/$(request.auth.uid)/public/profile);
+      allow update: if isVerifiedUser() &&
+        isValidId(channelId) &&
+        isValidChannel(incoming()) &&
+        existing().ownerId == request.auth.uid &&
+        incoming().id == existing().id &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'name',
+            'ownerName',
+            'frequencyOrHandle',
+            'category',
+            'accentColor',
+            'isPublished',
+            'isPlaying',
+            'currentProgramTitle',
+            'streamSourceType',
+            'streamUrl',
+            'thumbnailUrl',
+            'logoUrl',
+            'breakingTickerText',
+            'newsTickerText',
+            'radioGrayBackground',
+            'radioCenterLogo',
+            'updatedAt'
+          ]) ||
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'isPlaying',
+            'viewerCount',
+            'updatedAt'
+          ])
+        );
+      allow delete: if isVerifiedUser() &&
+        isValidId(channelId) &&
+        existing().ownerId == request.auth.uid;
+    }
+  }
+}
